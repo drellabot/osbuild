@@ -95,6 +95,7 @@ class Stage:
         self.info_name = info.name
         self.info_path = info.path
         self.info_caps = info.caps
+        self.info_desc = info.desc
         self.sources = source_options
         self.build = build
         self.base = base

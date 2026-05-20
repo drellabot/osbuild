@@ -46,6 +46,7 @@ class Context:
         self._pipeline_id = pipeline.id if pipeline else None
         self._stage_name = stage.name if stage else None
         self._stage_id = stage.id if stage else None
+        self._stage_desc = (stage.info_desc or stage.name) if stage else None
         self._id = None
         self._id_history: Set[str] = set()
 
@@ -98,6 +99,7 @@ class Context:
     def set_stage(self, stage: osbuild.Stage):
         self._stage_name = stage.name
         self._stage_id = stage.id
+        self._stage_desc = stage.info_desc or stage.name
 
     @property
     def id(self):
@@ -115,6 +117,7 @@ class Context:
                 "stage": {
                     "name": self._stage_name,
                     "id": self._stage_id,
+                    "summary": self._stage_desc,
                 },
             },
         }

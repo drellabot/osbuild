@@ -158,19 +158,20 @@ def test_context():
     info = index.get_module_info("Stage", "org.osbuild.noop")
     stage = osbuild.Stage(info, {}, None, None, {}, None)
     ctx = Context("org.osbuild.test", pipeline, stage)
-    assert ctx.id == "75bf3feab3d5662744c3ac38406ba73142aeb67666b1180bc1006f913b18f792"
+    assert ctx.id == "93aa909baa299284d6f8d75625f9a3b27317b6ee631fc2e73b54d8523f6a3aa1"
 
     ctx_dict = ctx.as_dict()
     # should be a full dict
     assert "origin" in ctx_dict
-    assert ctx_dict["id"] == "75bf3feab3d5662744c3ac38406ba73142aeb67666b1180bc1006f913b18f792"
+    assert ctx_dict["id"] == "93aa909baa299284d6f8d75625f9a3b27317b6ee631fc2e73b54d8523f6a3aa1"
     assert "pipeline" in ctx_dict
     assert ctx_dict["pipeline"]["name"] == "test-pipeline"
     assert ctx_dict["pipeline"]["stage"]["name"] == "org.osbuild.noop"
+    assert ctx_dict["pipeline"]["stage"]["summary"] == "Do Nothing"
 
     ctx_dict = ctx.as_dict()
     # should only have id
-    assert ctx_dict["id"] == "75bf3feab3d5662744c3ac38406ba73142aeb67666b1180bc1006f913b18f792"
+    assert ctx_dict["id"] == "93aa909baa299284d6f8d75625f9a3b27317b6ee631fc2e73b54d8523f6a3aa1"
     assert len(ctx_dict) == 1
 
     ctx.origin = "org.osbuild.test-2"
@@ -180,11 +181,12 @@ def test_context():
     assert "pipeline" in ctx_dict
     assert ctx_dict["pipeline"]["name"] == "test-pipeline"
     assert ctx_dict["pipeline"]["stage"]["name"] == "org.osbuild.noop"
+    assert ctx_dict["pipeline"]["stage"]["summary"] == "Do Nothing"
 
     ctx.origin = "org.osbuild.test"
     ctx_dict = ctx.as_dict()
     # should only have id again (old context ID)
-    assert ctx_dict["id"] == "75bf3feab3d5662744c3ac38406ba73142aeb67666b1180bc1006f913b18f792"
+    assert ctx_dict["id"] == "93aa909baa299284d6f8d75625f9a3b27317b6ee631fc2e73b54d8523f6a3aa1"
     assert len(ctx_dict) == 1
 
 
@@ -281,6 +283,7 @@ def test_json_progress_monitor():
         assert logitem["context"]["origin"] == "osbuild.monitor"
         assert logitem["context"]["pipeline"]["name"] == "test-pipeline-first"
         assert logitem["context"]["pipeline"]["stage"]["name"] == "org.osbuild.noop"
+        assert logitem["context"]["pipeline"]["stage"]["summary"] == "Do Nothing"
         id_start_module = logitem["context"]["id"]
         i += 1
 
@@ -358,7 +361,7 @@ def test_log_line_with_entries():
 
 def test_context_id():
     ctx = Context()
-    assert ctx.id == "20bf38c0723b15c2c9a52733c99814c298628526d8b8eabf7c378101cc9a9cf3"
+    assert ctx.id == "f395a0cac8d6984b4d0cc670ad6442838d74072f133e0518683c52ac5528428e"
     ctx._origin = "foo"  # pylint: disable=protected-access
     assert ctx.id != "00d202e4fc9d917def414d1c9f284b137287144087ec275f2d146d9d47b3c8bb"
 
