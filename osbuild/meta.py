@@ -28,11 +28,12 @@ import json
 import os
 import pathlib
 import pkgutil
+import re
 import sys
 from collections import deque
 from typing import Any, Deque, Dict, List, Optional, Sequence, Set, Tuple, Union
 
-import jsonschema
+import fastjsonschema
 
 from .util import osrelease
 
@@ -56,11 +57,110 @@ class ValidationError:
         self.message = message
         self.path: Deque[Union[int, str]] = deque()
 
+    @staticmethod
+    def _parse_path(ex):
+        raw_path = ex.path
+        path = deque()
+        for i, p in enumerate(raw_path):
+            if i == 0 and p == "data":
+                continue
+            try:
+                path.append(int(p))
+            except (ValueError, TypeError):
+                path.append(p)
+        return path
+
     @classmethod
     def from_exception(cls, ex):
-        err = cls(ex.message)
-        err.path = ex.absolute_path
+        """Create ValidationError(s) from a fastjsonschema exception.
+
+        Returns a list. For 'required' and 'additionalProperties' rules,
+        one error per violation is produced to match jsonschema behavior.
+        """
+        path = cls._parse_path(ex)
+        rule = getattr(ex, "rule", None)
+        value = getattr(ex, "value", None)
+        definition = getattr(ex, "definition", None) or {}
+
+        if rule == "required":
+            return cls._errors_required(path, value, definition)
+        if rule == "additionalProperties":
+            return cls._errors_additional(path, value, definition)
+        msg = cls._normalize_message(rule, value, definition, ex.message)
+        err = cls(msg)
+        err.path = path
+        return [err]
+
+    @classmethod
+    def _errors_required(cls, path, value, definition):
+        required = definition.get("required", [])
+        missing = [r for r in required
+                   if not isinstance(value, dict) or r not in value]
+        errors = []
+        for prop in missing:
+            err = cls(f"'{prop}' is a required property")
+            err.path = deque(path)
+            errors.append(err)
+        return errors or [cls._fallback(path, "required property missing")]
+
+    @classmethod
+    def _errors_additional(cls, path, value, definition):
+        allowed = set(definition.get("properties", {}).keys())
+        for pattern in definition.get("patternProperties", {}):
+            if isinstance(value, dict):
+                for key in value:
+                    if re.search(pattern, key):
+                        allowed.add(key)
+        extra = sorted(set(value.keys()) - allowed) if isinstance(value, dict) else []
+        errors = []
+        for prop in extra:
+            err = cls(f"Additional properties are not allowed "
+                      f"('{prop}' was unexpected)")
+            err.path = deque(path)
+            errors.append(err)
+        return errors or [cls._fallback(path, "Additional properties are not allowed")]
+
+    @classmethod
+    def _fallback(cls, path, msg):
+        err = cls(msg)
+        err.path = deque(path)
         return err
+
+    @staticmethod
+    def _normalize_message(rule, value, definition, original):
+        if rule == "type":
+            expected = definition.get("type", "")
+            if isinstance(expected, list):
+                expected = ", ".join(f"'{t}'" for t in expected)
+                return f"{value!r} is not of type {expected}"
+            return f"{value!r} is not of type '{expected}'"
+        if rule == "enum":
+            return f"{value!r} is not one of {definition.get('enum', [])}"
+        if rule == "pattern":
+            return f"{value!r} does not match {definition.get('pattern', '')!r}"
+        if rule == "anyOf":
+            return f"{value!r} is not valid under any of the given schemas"
+        if rule == "oneOf":
+            if "(0 matches found)" in original:
+                return f"{value!r} is not valid under any of the given schemas"
+            return f"{value!r} is valid under each of {definition.get('oneOf', [])}"
+        if rule == "maximum":
+            return f"{value!r} is greater than the maximum of {definition.get('maximum')}"
+        if rule == "minimum":
+            return f"{value!r} is less than the minimum of {definition.get('minimum')}"
+        if rule in ("minLength", "minItems"):
+            return f"{value!r} is too short"
+        if rule in ("maxLength", "maxItems"):
+            return f"{value!r} is too long"
+        if rule == "minProperties":
+            return f"{value!r} does not have enough properties"
+        if rule == "not":
+            return f"{value!r} should not be valid under {definition.get('not', {})}"
+        if rule == "multipleOf":
+            return f"{value!r} is not a multiple of {definition.get('multipleOf')}"
+        if rule == "uniqueItems":
+            return f"{value!r} has non-unique elements"
+        return original
 
     @property
     def id(self):
@@ -219,20 +319,22 @@ class Schema:
     schema data.
     """
 
+    DRAFT4_URI = "http://json-schema.org/draft-04/schema#"
+
     def __init__(self, schema: Optional[Dict], name: Optional[str] = None):
         self.data = schema
         self.name = name
-        self._validator: Optional[jsonschema.Draft4Validator] = None
+        self._validate_fn = None
 
     def check(self) -> ValidationResult:
         """Validate the `schema` data itself"""
         res = ValidationResult(self.name)
 
-        # validator is assigned if and only if the schema
+        # validate_fn is assigned if and only if the schema
         # itself passes validation (see below). Therefore
         # this can be taken as an indicator for a valid
         # schema and thus we can and should short-circuit
-        if self._validator:
+        if self._validate_fn:
             return res
 
         if not self.data:
@@ -246,11 +348,13 @@ class Schema:
             return res
 
         try:
-            Validator = jsonschema.Draft4Validator
-            Validator.check_schema(self.data)
-            self._validator = Validator(self.data)
-        except jsonschema.exceptions.SchemaError as err:
-            res += ValidationError.from_exception(err)
+            schema = self.data
+            if "$schema" not in schema:
+                schema = {**schema, "$schema": self.DRAFT4_URI}
+            self._validate_fn = fastjsonschema.compile(schema)
+        except fastjsonschema.JsonSchemaDefinitionException as err:
+            error = ValidationError(str(err))
+            res += error
 
         return res
 
@@ -266,11 +370,14 @@ class Schema:
         if not res:
             return res
 
-        if not self._validator:
+        if not self._validate_fn:
             raise RuntimeError("Trying to validate without validator.")
 
-        for error in self._validator.iter_errors(target):
-            res += ValidationError.from_exception(error)
+        try:
+            self._validate_fn(target)
+        except fastjsonschema.JsonSchemaValueException as error:
+            for err in ValidationError.from_exception(error):
+                res += err
 
         return res
 

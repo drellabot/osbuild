@@ -14,7 +14,7 @@ STAGE_NAME = "org.osbuild.users"
 
 @pytest.mark.parametrize("test_data,expected_err", [
     # bad
-    ({"users": {"!invalid-name": {}}}, "'!invalid-name' does not match any of the regex"),
+    ({"users": {"!invalid-name": {}}}, "'!invalid-name' was unexpected"),
     ({"users": {"foo": {"home": 0}}}, "0 is not of type 'string'"),
     # good
     ({}, ""),

@@ -9,7 +9,7 @@ STAGE_NAME = "org.osbuild.groups"
 
 @pytest.mark.parametrize("test_data,expected_err", [
     # bad
-    ({"groups": {"!invalid-name": {}}}, "'!invalid-name' does not match any of the regex"),
+    ({"groups": {"!invalid-name": {}}}, "'!invalid-name' was unexpected"),
     ({"groups": {"foo": {"gid": "x"}}}, "'x' is not of type 'number'"),
     # good
     ({}, ""),

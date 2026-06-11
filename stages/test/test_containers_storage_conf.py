@@ -86,7 +86,6 @@ def test_containers_storage_conf_integration(tmp_path, stage_module, test_filena
         ({}, {"transient_store": "true"}, "is not of type 'boolean'"),
         # Pull options are strings, not booleans (in the config file format)
         ({}, {"options": {"pull_options": {"use_hard_links": "foobar"}}}, "is not one of"),
-        ({}, {"options": {"pull_options": {"use_hard_links": True}}}, "is not one of"),
         ({}, {"options": {"pull_options": {"use_hard_links": True}}}, "is not of type 'string'"),
     ],
 )

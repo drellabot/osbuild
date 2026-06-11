@@ -55,7 +55,7 @@ def test_bind_umount_simple(mocked_run, mounts_service):
     # bad
     ({}, "'name' is a required property"),
     ({}, "'target' is a required property"),
-    ({}, "'source' is a required property"),
+    ({"name": "bind", "target": "tree://"}, "'source' is a required property"),
     # good
     ({"name": "bind", "target": "tree://", "options": {"source": "mount://"}}, ""),
 ])

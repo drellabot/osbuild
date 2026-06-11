@@ -33,7 +33,7 @@ BuildRequires:  systemd
 
 # for tests
 BuildRequires:  python3-iniparse
-BuildRequires:  python3-jsonschema
+BuildRequires:  python3-fastjsonschema
 BuildRequires:  python3-kickstart
 BuildRequires:  python3-mako
 BuildRequires:  python3-PyYAML
