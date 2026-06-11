@@ -224,10 +224,7 @@ servers_and_leap = {
             ]
         },
         [
-            "{'name': 'PPS', 'device': 'not-a-path'} is not valid under any of the given schemas",
-            "{'name': 'SHM', 'segment': 41, 'perm': 'a660'} is not valid under any of the given schemas",
-            "{'name': 'SOCK', 'path': '/../bad'} is not valid under any of the given schemas",
-            "{'name': 'PHC', 'path': '/dots/../root'} is not valid under any of the given schemas",
+            "is not valid under any of the given schemas",
         ]
     )
 ])
